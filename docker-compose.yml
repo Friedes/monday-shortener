@@ -1,0 +1,38 @@
+version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    command: ["air", "-c", ".air.toml"]
+    working_dir: /app
+    environment:
+      - PORT=8080
+      - BASE_URL=http://localhost:8080
+      - REDIS_ADDR=redis:6379
+      - REDIS_PASSWORD=
+      - REDIS_DB=0
+      - JWT_SECRET=
+    volumes:
+      - ./:/app
+      - air-tmp:/app/tmp
+      - gocache:/go/pkg/mod
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+
+volumes:
+  redis-data:
+  gocache:
+  air-tmp:

@@ -1,0 +1,72 @@
+# -----------------------------
+# Go build artifacts
+# -----------------------------
+/bin/
+/build/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Go test outputs
+*.test
+*.out
+
+# Go coverage
+coverage.out
+coverage.html
+
+# Dependency directories (legacy GOPATH, not modules)
+pkg/
+
+tmp/
+
+# -----------------------------
+# Air (hot reload)
+# -----------------------------
+.air/
+.tmp/
+air.log
+
+# -----------------------------
+# Swagger
+# -----------------------------
+docs/swagger.json
+docs/swagger.yaml
+
+# -----------------------------
+# IDE / Editor
+# -----------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# -----------------------------
+# Logs
+# -----------------------------
+*.log
+logs/
+debug/
+profile.out
+
+# -----------------------------
+# Environment files
+# -----------------------------
+.env
+.env.*
+.envrc
+
+# -----------------------------
+# OS junk
+# -----------------------------
+.DS_Store
+Thumbs.db
+
+# -----------------------------
+# Docker
+# -----------------------------
+docker/*.log
+docker-data/

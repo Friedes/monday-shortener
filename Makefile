@@ -10,7 +10,7 @@ PROFILE_DIR := profile
 COVER_DIR := coverage
 CLEAN_PATHS := $(BIN_DIR) $(PROFILE_DIR) $(COVER_DIR) tmp
 
-.PHONY: help dev run test bench race lint tidy format build build-prod docker-build up down swag wire profile coverage redis-flush pre-commit clean
+.PHONY: help dev run test bench race lint tidy format build build-prod docker-build up down swag wire profile coverage redis-flush pre-commit clean bench-framework version tag-release
 
 help:
 	@echo "make dev           # run with Air hot reload"
@@ -32,6 +32,9 @@ help:
 	@echo "make coverage      # coverprofile + HTML report"
 	@echo "make redis-flush   # FLUSHALL redis in compose"
 	@echo "make pre-commit    # run lint/race/coverage/profile helper"
+	@echo "make bench-framework # benchmark Chi vs Gin comparison"
+	@echo "make version       # show current version"
+	@echo "make tag-release    # create git tag for release"
 	@echo "make clean         # remove build/profile/coverage artifacts"
 
 dev:
@@ -65,11 +68,17 @@ format:
 
 build:
 	mkdir -p $(BIN_DIR)
-	go build -o $(BIN) $(MAIN)
+	@VERSION=$$(awk '/^\tVersion =/ {gsub(/"/, "", $$3); print $$3}' version/version.go); \
+	BUILD_DATE=$$(date '+%Y-%m-%d %H:%M:%S'); \
+	GIT_COMMIT=$$(git rev-parse --short HEAD 2>/dev/null || echo "dev"); \
+	go build -ldflags "-X 'mondayshortener/version.BuildDate=$$BUILD_DATE' -X 'mondayshortener/version.GitCommit=$$GIT_COMMIT'" -o $(BIN) $(MAIN)
 
 build-prod:
 	mkdir -p $(BIN_DIR)
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o $(LINUX_BIN) $(MAIN)
+	@VERSION=$$(awk '/^\tVersion =/ {gsub(/"/, "", $$3); print $$3}' version/version.go); \
+	BUILD_DATE=$$(date '+%Y-%m-%d %H:%M:%S'); \
+	GIT_COMMIT=$$(git rev-parse --short HEAD 2>/dev/null || echo "dev"); \
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags "-X 'mondayshortener/version.BuildDate=$$BUILD_DATE' -X 'mondayshortener/version.GitCommit=$$GIT_COMMIT'" -o $(LINUX_BIN) $(MAIN)
 
 docker-build:
 	docker compose build
@@ -109,6 +118,18 @@ pre-commit:
 
 redis-flush:
 	docker compose exec redis redis-cli FLUSHALL
+
+bench-framework:
+	cd benchmark && go test -tags=benchmark -bench=. -benchmem -benchtime=3s
+
+version:
+	@awk '/^\tVersion =/ {gsub(/"/, "", $$3); print "Current version: " $$3}' version/version.go
+
+tag-release:
+	@VERSION=$$(grep '^Version =' version/version.go | cut -d'"' -f2); \
+	echo "Creating tag v$$VERSION..."; \
+	git tag -a "v$$VERSION" -m "Release v$$VERSION"; \
+	echo "Tag v$$VERSION created. Push with: git push origin v$$VERSION"
 
 clean:
 	@set -e; \

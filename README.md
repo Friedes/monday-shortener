@@ -2,6 +2,8 @@
 
 MVP URL shortener พร้อม Redis backend และ JWT (เปิด/ปิดได้ด้วย `JWT_SECRET`).
 
+**Version:** 0.1.0 | [Changelog](./CHANGELOG.md)
+
 ## โครงสร้าง
 - `main.go` บูตแอป โหลด config สร้าง Redis repo + service + router
 - `config/` โหลดค่าจาก env
@@ -71,7 +73,8 @@ docker compose up --build
 - `GET /info/{short_code}` → รายละเอียด + สถานะปลายทาง (HEAD)
 - `PUT /{short_code}` → อัปเดต URL (ปลดสถานะ D กลับเป็น A)
 - `DELETE /{short_code}` → เปลี่ยนสถานะเป็น D
-- `GET /health`
+- `GET /health` → Health check
+- `GET /version` → Version information
 
 หมายเหตุ JWT: ถ้าตั้ง `JWT_SECRET` จะต้องส่ง `Authorization: Bearer <token>` สำหรับทุก path ยกเว้น `/health` และ redirect GET สาธารณะ (`/{code}` ที่ไม่ใช่ `/info/...`).
 
@@ -80,6 +83,42 @@ docker compose up --build
 go test ./... -cover
 ```
 ปัจจุบัน coverage > 90% ทุกแพ็กเกจหลัก (ใช้ in-memory repo และ miniredis สำหรับ unit test).
+
+**ดูคู่มือการทดสอบแบบละเอียด:** [TESTING.md](./TESTING.md)
+
+## Performance Benchmarks
+
+### ทำไมเลือกใช้ Gin?
+
+ตอนแรกลองใช้ **Chi v5.2.3** เพราะเป็น framework ที่เคลมเรื่อง lightweight และ minimal แต่เมื่อลองทำ benchmark เปรียบเทียบกับ **Gin v1.11.0** แล้วพบว่า:
+
+**Performance**
+- Gin เร็วกว่า ~15-25% ในทุก scenarios (GET, POST, Path params, Redirect, Concurrent)
+- ใช้ memory น้อยกว่า ~12-32% และ allocations น้อยกว่า ~20%
+- น่าจะช่วยลด GC pressure ได้ดีกว่า
+
+**Developer Experience**
+- API ดูง่ายกว่า: `c.JSON()`, `c.Param()`, `c.ShouldBindJSON()` แทนที่จะต้องเขียน `json.NewEncoder()` เอง
+- มี built-in validation ใช้ได้เลย
+- Middleware หาใช้ได้เยอะ
+
+**Production**
+- Radix tree routing ที่ optimize ไว้แล้ว
+- Handle concurrent requests ได้ดีกว่า
+- Latency ต่ำกว่า ซึ่งดีสำหรับ high-traffic
+
+**Ecosystem**
+- `gin-swagger` ใช้งานง่ายกว่า
+- Community ใหญ่ มีคนใช้เยอะ
+
+command สำหรับรัน benchmark:
+```bash
+make bench-framework
+# หรือ
+cd benchmark && ./run_comparison.sh
+```
+
+ดูผลลัพธ์ละเอียด: [benchmark/RESULTS.md](./benchmark/RESULTS.md)
 
 ## Notes
 - In-memory map repo ไม่ thread-safe (ตั้งใจเพื่อ unit test)

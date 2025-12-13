@@ -142,6 +142,25 @@ const docTemplate = `{
                 }
             }
         },
+        "/version": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "system"
+                ],
+                "summary": "Get version information",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/version.Info"
+                        }
+                    }
+                }
+            }
+        },
         "/{short_code}": {
             "get": {
                 "description": "Increments call count and returns 307 to target",
@@ -377,18 +396,35 @@ const docTemplate = `{
                     "type": "integer"
                 }
             }
+        },
+        "version.Info": {
+            "type": "object",
+            "properties": {
+                "build_date": {
+                    "type": "string"
+                },
+                "git_commit": {
+                    "type": "string"
+                },
+                "go_version": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
         }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.0",
+	Version:          "0.1.0",
 	Host:             "localhost:8080",
 	BasePath:         "/",
 	Schemes:          []string{"http"},
 	Title:            "Monday Shortener API",
-	Description:      "Minimal URL shortener with Redis backend and optional JWT",
+	Description:      "Minimal URL shortener with Redis backend",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 }

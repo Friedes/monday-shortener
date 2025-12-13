@@ -1,13 +1,13 @@
 package controller
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
+	"github.com/gin-gonic/gin"
 
 	"mondayshortener/service"
+	"mondayshortener/version"
 )
 
 type Handler struct {
@@ -39,23 +39,23 @@ func NewHandler(svc *service.ShortenerService) *Handler {
 // @Failure      409      {string}  string
 // @Failure      500      {string}  string
 // @Router       /shorten [post]
-func (h *Handler) Shorten(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) Shorten(c *gin.Context) {
 	var req shortenRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.URL == "" {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&req); err != nil || req.URL == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
 
-	item, err := h.svc.Shorten(r.Context(), service.ShortenInput{
+	item, err := h.svc.Shorten(c.Request.Context(), service.ShortenInput{
 		URL:       req.URL,
 		ShortCode: req.ShortCode,
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(c, err)
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	c.JSON(http.StatusCreated, gin.H{
 		"short_url":  h.svc.BaseURL() + "/" + item.ShortCode,
 		"short_code": item.ShortCode,
 		"status":     item.Status,
@@ -73,14 +73,14 @@ func (h *Handler) Shorten(w http.ResponseWriter, r *http.Request) {
 // @Failure      410         {string}  string
 // @Failure      500         {string}  string
 // @Router       /{short_code} [get]
-func (h *Handler) Redirect(w http.ResponseWriter, r *http.Request) {
-	code := chi.URLParam(r, "short_code")
-	item, err := h.svc.Redirect(r.Context(), code)
+func (h *Handler) Redirect(c *gin.Context) {
+	code := c.Param("short_code")
+	item, err := h.svc.Redirect(c.Request.Context(), code)
 	if err != nil {
-		writeError(w, err)
+		writeError(c, err)
 		return
 	}
-	http.Redirect(w, r, item.OriginalURL, http.StatusTemporaryRedirect)
+	c.Redirect(http.StatusTemporaryRedirect, item.OriginalURL)
 }
 
 // Info
@@ -94,14 +94,14 @@ func (h *Handler) Redirect(w http.ResponseWriter, r *http.Request) {
 // @Failure      410         {string}  string
 // @Failure      500         {string}  string
 // @Router       /info/{short_code} [get]
-func (h *Handler) Info(w http.ResponseWriter, r *http.Request) {
-	code := chi.URLParam(r, "short_code")
-	result, err := h.svc.Info(r.Context(), code)
+func (h *Handler) Info(c *gin.Context) {
+	code := c.Param("short_code")
+	result, err := h.svc.Info(c.Request.Context(), code)
 	if err != nil {
-		writeError(w, err)
+		writeError(c, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, result)
+	c.JSON(http.StatusOK, result)
 }
 
 // Update
@@ -117,18 +117,18 @@ func (h *Handler) Info(w http.ResponseWriter, r *http.Request) {
 // @Failure      410         {string}  string
 // @Failure      500         {string}  string
 // @Router       /{short_code} [put]
-func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
-	code := chi.URLParam(r, "short_code")
+func (h *Handler) Update(c *gin.Context) {
+	code := c.Param("short_code")
 	var req updateRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.URL == "" {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&req); err != nil || req.URL == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
-	if _, err := h.svc.Update(r.Context(), code, req.URL); err != nil {
-		writeError(w, err)
+	if _, err := h.svc.Update(c.Request.Context(), code, req.URL); err != nil {
+		writeError(c, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"message": "updated"})
+	c.JSON(http.StatusOK, gin.H{"message": "updated"})
 }
 
 // Delete
@@ -142,13 +142,13 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 // @Failure      410         {string}  string
 // @Failure      500         {string}  string
 // @Router       /{short_code} [delete]
-func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	code := chi.URLParam(r, "short_code")
-	if _, err := h.svc.Delete(r.Context(), code); err != nil {
-		writeError(w, err)
+func (h *Handler) Delete(c *gin.Context) {
+	code := c.Param("short_code")
+	if _, err := h.svc.Delete(c.Request.Context(), code); err != nil {
+		writeError(c, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"message": "deleted"})
+	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
 }
 
 // Health
@@ -157,11 +157,21 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 // @Produce  json
 // @Success  200  {object}  map[string]string
 // @Router   /health [get]
-func (h *Handler) Health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+func (h *Handler) Health(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
-func writeError(w http.ResponseWriter, err error) {
+// Version
+// @Summary  Get version information
+// @Tags     system
+// @Produce  json
+// @Success  200  {object}  version.Info
+// @Router   /version [get]
+func (h *Handler) Version(c *gin.Context) {
+	c.JSON(http.StatusOK, version.Get())
+}
+
+func writeError(c *gin.Context, err error) {
 	var status int
 	switch {
 	case errors.Is(err, service.ErrInvalidURL), errors.Is(err, service.ErrInvalidCode), errors.Is(err, service.ErrMissingShortCode):
@@ -177,11 +187,5 @@ func writeError(w http.ResponseWriter, err error) {
 	default:
 		status = http.StatusInternalServerError
 	}
-	http.Error(w, err.Error(), status)
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
+	c.JSON(status, gin.H{"error": err.Error()})
 }

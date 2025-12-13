@@ -70,3 +70,8 @@ Thumbs.db
 # -----------------------------
 docker/*.log
 docker-data/
+
+# -----------------------------
+# Benchmark results
+# -----------------------------
+benchmark/results/

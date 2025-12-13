@@ -5,39 +5,41 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 )
 
-func JWT(secret string) func(http.Handler) http.Handler {
+func JWT(secret string) gin.HandlerFunc {
 	if secret == "" {
-		return func(next http.Handler) http.Handler { return next }
+		return func(c *gin.Context) { c.Next() }
 	}
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// allow public health, swagger UI, and redirect
-			if r.URL.Path == "/health" ||
-				strings.HasPrefix(r.URL.Path, "/swagger/") ||
-				(r.Method == http.MethodGet && !strings.HasPrefix(r.URL.Path, "/info/") && r.URL.Path != "/shorten") {
-				next.ServeHTTP(w, r)
-				return
+	return func(c *gin.Context) {
+		// allow public health, swagger UI, and redirect
+		path := c.Request.URL.Path
+		if path == "/health" ||
+			strings.HasPrefix(path, "/swagger/") ||
+			(c.Request.Method == http.MethodGet && !strings.HasPrefix(path, "/info/") && path != "/shorten") {
+			c.Next()
+			return
+		}
+		auth := c.GetHeader("Authorization")
+		if !strings.HasPrefix(auth, "Bearer ") {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "missing bearer token"})
+			c.Abort()
+			return
+		}
+		tokenString := strings.TrimPrefix(auth, "Bearer ")
+		_, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
+			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
+				return nil, errors.New("unexpected signing method")
 			}
-			auth := r.Header.Get("Authorization")
-			if !strings.HasPrefix(auth, "Bearer ") {
-				http.Error(w, "missing bearer token", http.StatusUnauthorized)
-				return
-			}
-			tokenString := strings.TrimPrefix(auth, "Bearer ")
-			_, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) {
-				if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-					return nil, errors.New("unexpected signing method")
-				}
-				return []byte(secret), nil
-			})
-			if err != nil {
-				http.Error(w, "invalid token", http.StatusUnauthorized)
-				return
-			}
-			next.ServeHTTP(w, r)
+			return []byte(secret), nil
 		})
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid token"})
+			c.Abort()
+			return
+		}
+		c.Next()
 	}
 }

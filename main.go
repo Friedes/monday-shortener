@@ -1,7 +1,7 @@
 // Package main boots the HTTP server and wires dependencies.
 //
 // @title           Monday Shortener API
-// @version         1.0
+// @version         0.1.0
 // @description     Minimal URL shortener with Redis backend
 // @host            localhost:8080
 // @BasePath        /
@@ -11,7 +11,6 @@ package main
 import (
 	"context"
 	"log"
-	"net/http"
 	"time"
 
 	_ "mondayshortener/docs"
@@ -23,6 +22,7 @@ import (
 	"mondayshortener/repository"
 	"mondayshortener/router"
 	"mondayshortener/service"
+	"mondayshortener/version"
 )
 
 func main() {
@@ -44,7 +44,8 @@ func main() {
 
 	addr := ":" + cfg.Port
 	log.Printf("starting server at %s", addr)
-	if err := http.ListenAndServe(addr, r); err != nil && err != http.ErrServerClosed {
+	log.Printf("version: %s", version.String())
+	if err := r.Run(addr); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }

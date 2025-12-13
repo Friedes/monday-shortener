@@ -1,27 +1,26 @@
 package router
 
 import (
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	httpSwagger "github.com/swaggo/http-swagger"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+
+	"github.com/gin-gonic/gin"
 
 	"mondayshortener/controller"
 	appMiddleware "mondayshortener/middleware"
 )
 
-func New(h *controller.Handler, jwtSecret string) *chi.Mux {
-	r := chi.NewRouter()
-	r.Use(middleware.RequestID)
-	r.Use(middleware.Logger)
-	r.Use(middleware.Recoverer)
+func New(h *controller.Handler, jwtSecret string) *gin.Engine {
+	r := gin.Default()
 	r.Use(appMiddleware.JWT(jwtSecret))
 
-	r.Get("/swagger/*", httpSwagger.WrapHandler)
-	r.Post("/shorten", h.Shorten)
-	r.Get("/info/{short_code}", h.Info)
-	r.Get("/{short_code}", h.Redirect)
-	r.Put("/{short_code}", h.Update)
-	r.Delete("/{short_code}", h.Delete)
-	r.Get("/health", h.Health)
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	r.POST("/shorten", h.Shorten)
+	r.GET("/info/:short_code", h.Info)
+	r.GET("/:short_code", h.Redirect)
+	r.PUT("/:short_code", h.Update)
+	r.DELETE("/:short_code", h.Delete)
+	r.GET("/health", h.Health)
+	r.GET("/version", h.Version)
 	return r
 }
